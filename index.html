@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>タイムボックス タイマー</title>
+  <meta name="description" content="ポモドーロ・テクニック対応のタイムボックスタイマー。作業・休憩・長休憩を自動で切り替え、セッション数も設定できます。">
   <style>
     :root {
       --work-color: #e74c3c;
@@ -213,7 +214,7 @@
 
   <!-- Ring -->
   <div class="ring-wrap" id="ring-wrap">
-    <svg class="ring" viewBox="0 0 220 220">
+    <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
       <circle class="ring-bg"       cx="110" cy="110" r="100"/>
       <circle class="ring-progress" cx="110" cy="110" r="100"
               id="ring-arc"
@@ -221,8 +222,8 @@
               stroke-dashoffset="0"/>
     </svg>
     <div class="ring-label">
-      <span id="time-display">25:00</span>
-      <span id="mode-label">作業</span>
+      <span id="time-display" role="timer" aria-live="polite" aria-label="残り時間">25:00</span>
+      <span id="mode-label" aria-live="polite">作業</span>
     </div>
   </div>
 
@@ -231,8 +232,8 @@
 
   <!-- Play / Reset -->
   <div class="controls">
-    <button id="btn-start">▶ スタート</button>
-    <button id="btn-reset">↺ リセット</button>
+    <button id="btn-start" aria-label="タイマーをスタート">▶ スタート</button>
+    <button id="btn-reset" aria-label="タイマーをリセット">↺ リセット</button>
   </div>
 
   <!-- Settings -->
