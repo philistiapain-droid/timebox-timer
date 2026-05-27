@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>タイムボックス タイマー</title>
+  <style>
+    :root {
+      --work-color: #e74c3c;
+      --break-color: #2ecc71;
+      --bg: #1a1a2e;
+      --card: #16213e;
+      --text: #eaeaea;
+      --muted: #8892b0;
+      --accent: #0f3460;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 20px;
+    }
+
+    h1 {
+      font-size: 1.2rem;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 24px;
+      padding: 40px 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 32px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+      width: 100%;
+      max-width: 420px;
+    }
+
+    /* --- Ring --- */
+    .ring-wrap {
+      position: relative;
+      width: 220px;
+      height: 220px;
+    }
+
+    svg.ring {
+      width: 220px;
+      height: 220px;
+      transform: rotate(-90deg);
+    }
+
+    .ring-bg {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 10;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: var(--work-color);
+      stroke-width: 10;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear, stroke 0.5s ease;
+    }
+
+    .ring-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    #time-display {
+      font-size: 3rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    #mode-label {
+      font-size: 0.8rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* --- Session dots --- */
+    .sessions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      transition: background 0.3s;
+    }
+
+    .dot.done { background: var(--work-color); }
+
+    /* --- Controls --- */
+    .controls {
+      display: flex;
+      gap: 12px;
+    }
+
+    button {
+      border: none;
+      cursor: pointer;
+      border-radius: 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+
+    button:active { transform: scale(0.95); }
+
+    #btn-start {
+      background: var(--work-color);
+      color: #fff;
+      padding: 14px 36px;
+      font-size: 1rem;
+    }
+
+    #btn-reset {
+      background: var(--accent);
+      color: var(--muted);
+      padding: 14px 20px;
+    }
+
+    /* --- Settings --- */
+    .settings {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .setting-item {
+      background: var(--accent);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .setting-item label {
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .setting-item input[type=range] {
+      flex: 1;
+      accent-color: var(--work-color);
+      cursor: pointer;
+    }
+
+    .setting-item span {
+      font-size: 0.95rem;
+      font-weight: 700;
+      min-width: 28px;
+      text-align: right;
+    }
+
+    /* --- Break mode tint --- */
+    body.break-mode .ring-progress { stroke: var(--break-color); }
+    body.break-mode #btn-start { background: var(--break-color); }
+    body.break-mode .dot.current { background: var(--break-color); }
+
+    /* --- Pulse on finish --- */
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50%       { transform: scale(1.06); }
+    }
+
+    .ring-wrap.pulse { animation: pulse 0.6s ease 3; }
+  </style>
+</head>
+<body>
+
+<h1>タイムボックス タイマー</h1>
+
+<div class="card">
+
+  <!-- Ring -->
+  <div class="ring-wrap" id="ring-wrap">
+    <svg class="ring" viewBox="0 0 220 220">
+      <circle class="ring-bg"       cx="110" cy="110" r="100"/>
+      <circle class="ring-progress" cx="110" cy="110" r="100"
+              id="ring-arc"
+              stroke-dasharray="628.3"
+              stroke-dashoffset="0"/>
+    </svg>
+    <div class="ring-label">
+      <span id="time-display">25:00</span>
+      <span id="mode-label">作業</span>
+    </div>
+  </div>
+
+  <!-- Session indicators -->
+  <div class="sessions" id="dots"></div>
+
+  <!-- Play / Reset -->
+  <div class="controls">
+    <button id="btn-start">▶ スタート</button>
+    <button id="btn-reset">↺ リセット</button>
+  </div>
+
+  <!-- Settings -->
+  <div class="settings">
+    <div class="setting-item">
+      <label>作業時間</label>
+      <div class="setting-row">
+        <input type="range" id="work-range" min="1" max="60" value="25">
+        <span id="work-val">25</span>分
+      </div>
+    </div>
+    <div class="setting-item">
+      <label>休憩時間</label>
+      <div class="setting-row">
+        <input type="range" id="break-range" min="1" max="30" value="5">
+        <span id="break-val">5</span>分
+      </div>
+    </div>
+    <div class="setting-item">
+      <label>セッション数</label>
+      <div class="setting-row">
+        <input type="range" id="sessions-range" min="1" max="8" value="4">
+        <span id="sessions-val">4</span>回
+      </div>
+    </div>
+    <div class="setting-item">
+      <label>長休憩</label>
+      <div class="setting-row">
+        <input type="range" id="longbreak-range" min="5" max="60" value="15">
+        <span id="longbreak-val">15</span>分
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────────
+  const CIRCUMFERENCE = 2 * Math.PI * 100; // 628.3
+
+  let settings = {
+    work:      25,
+    breakMin:  5,
+    sessions:  4,
+    longBreak: 15,
+  };
+
+  let state = {
+    running:        false,
+    isBreak:        false,
+    currentSession: 0,       // 0-based completed sessions
+    remaining:      settings.work * 60,
+    total:          settings.work * 60,
+    interval:       null,
+  };
+
+  // ── DOM ────────────────────────────────────────────────────────────────
+  const display    = document.getElementById('time-display');
+  const modeLabel  = document.getElementById('mode-label');
+  const arc        = document.getElementById('ring-arc');
+  const dotsWrap   = document.getElementById('dots');
+  const ringWrap   = document.getElementById('ring-wrap');
+  const btnStart   = document.getElementById('btn-start');
+  const btnReset   = document.getElementById('btn-reset');
+
+  const workRange     = document.getElementById('work-range');
+  const breakRange    = document.getElementById('break-range');
+  const sessionsRange = document.getElementById('sessions-range');
+  const longbreakRange= document.getElementById('longbreak-range');
+  const workVal       = document.getElementById('work-val');
+  const breakVal      = document.getElementById('break-val');
+  const sessionsVal   = document.getElementById('sessions-val');
+  const longbreakVal  = document.getElementById('longbreak-val');
+
+  // ── Audio (Web Audio API tone) ─────────────────────────────────────────
+  function beep(freq = 880, duration = 0.15, times = 3) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      for (let i = 0; i < times; i++) {
+        const osc  = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = freq;
+        osc.type = 'sine';
+        const start = ctx.currentTime + i * (duration + 0.08);
+        gain.gain.setValueAtTime(0.4, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+        osc.start(start);
+        osc.stop(start + duration);
+      }
+    } catch (_) {}
+  }
+
+  // ── Render ─────────────────────────────────────────────────────────────
+  function renderTime(sec) {
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    display.textContent = `${m}:${s}`;
+    document.title = `${m}:${s} — タイムボックス`;
+  }
+
+  function renderRing(remaining, total) {
+    const ratio = remaining / total;
+    arc.style.strokeDashoffset = CIRCUMFERENCE * (1 - ratio);
+  }
+
+  function renderDots() {
+    dotsWrap.innerHTML = '';
+    for (let i = 0; i < settings.sessions; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot' + (i < state.currentSession ? ' done' : '');
+      dotsWrap.appendChild(d);
+    }
+  }
+
+  function render() {
+    renderTime(state.remaining);
+    renderRing(state.remaining, state.total);
+    renderDots();
+
+    if (state.isBreak) {
+      document.body.classList.add('break-mode');
+      const isLong = state.currentSession >= settings.sessions;
+      modeLabel.textContent = isLong ? '長休憩' : '休憩';
+    } else {
+      document.body.classList.remove('break-mode');
+      modeLabel.textContent = '作業';
+    }
+
+    btnStart.textContent = state.running ? '⏸ ポーズ' : '▶ スタート';
+  }
+
+  // ── Tick ───────────────────────────────────────────────────────────────
+  function tick() {
+    if (state.remaining <= 0) {
+      clearInterval(state.interval);
+      state.running = false;
+      onPhaseEnd();
+      return;
+    }
+    state.remaining--;
+    render();
+  }
+
+  function onPhaseEnd() {
+    ringWrap.classList.add('pulse');
+    ringWrap.addEventListener('animationend', () => ringWrap.classList.remove('pulse'), { once: true });
+
+    if (!state.isBreak) {
+      // Work phase done → go to break
+      state.currentSession++;
+      beep(880, 0.15, 3);
+
+      if (state.currentSession >= settings.sessions) {
+        // All sessions done → long break
+        state.isBreak = true;
+        state.total = settings.longBreak * 60;
+        state.remaining = state.total;
+      } else {
+        state.isBreak = true;
+        state.total = settings.breakMin * 60;
+        state.remaining = state.total;
+      }
+    } else {
+      // Break done → next work (or full reset if all done)
+      beep(440, 0.15, 2);
+      if (state.currentSession >= settings.sessions) {
+        // Full cycle done — reset
+        fullReset();
+        return;
+      }
+      state.isBreak = false;
+      state.total = settings.work * 60;
+      state.remaining = state.total;
+    }
+
+    render();
+    // Auto-start next phase
+    startTimer();
+  }
+
+  // ── Controls ───────────────────────────────────────────────────────────
+  function startTimer() {
+    state.running = true;
+    state.interval = setInterval(tick, 1000);
+    render();
+  }
+
+  function pauseTimer() {
+    clearInterval(state.interval);
+    state.running = false;
+    render();
+  }
+
+  function fullReset() {
+    clearInterval(state.interval);
+    state.running = false;
+    state.isBreak = false;
+    state.currentSession = 0;
+    state.total = settings.work * 60;
+    state.remaining = state.total;
+    document.title = 'タイムボックス タイマー';
+    render();
+  }
+
+  btnStart.addEventListener('click', () => {
+    if (state.running) pauseTimer();
+    else startTimer();
+  });
+
+  btnReset.addEventListener('click', fullReset);
+
+  // ── Settings sliders ───────────────────────────────────────────────────
+  function syncSettings() {
+    settings.work      = +workRange.value;
+    settings.breakMin  = +breakRange.value;
+    settings.sessions  = +sessionsRange.value;
+    settings.longBreak = +longbreakRange.value;
+
+    workVal.textContent      = settings.work;
+    breakVal.textContent     = settings.breakMin;
+    sessionsVal.textContent  = settings.sessions;
+    longbreakVal.textContent = settings.longBreak;
+
+    if (!state.running) {
+      state.total     = settings.work * 60;
+      state.remaining = state.total;
+      state.currentSession = 0;
+      state.isBreak = false;
+      render();
+    }
+  }
+
+  [workRange, breakRange, sessionsRange, longbreakRange].forEach(el =>
+    el.addEventListener('input', syncSettings)
+  );
+
+  // ── Init ───────────────────────────────────────────────────────────────
+  render();
+</script>
+</body>
+</html>
